@@ -42,6 +42,11 @@ jobs:
     if: ${{ needs.changes.outputs.e2e == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    # One Mac job at a time for this ref. GitHub cancels hosted macOS jobs
+    # that cannot acquire a runner within about 15 minutes.
+    concurrency:
+      group: rnza-macos-${{ github.ref }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix:
@@ -95,16 +100,7 @@ jobs:
           pod install
 
       - name: Build iOS app
-        working-directory: ${{ matrix.dir }}/ios
-        run: |
-          xcodebuild \
-            -workspace ${{ matrix.workspace }} \
-            -scheme ${{ matrix.scheme }} \
-            -configuration Release \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            COMPILER_INDEX_STORE_ENABLE=NO
+        run: bash .github/scripts/build-ios-playground.sh "${{ matrix.dir }}" "${{ matrix.workspace }}" "${{ matrix.scheme }}"
 
       - name: Boot iOS Simulator
         run: bash .github/scripts/boot-ios-simulator.sh
@@ -112,12 +108,7 @@ jobs:
       - name: Run E2E tests
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
-        run: |
-          set -euo pipefail
-          APP_PATH="${{ matrix.dir }}/ios/build/Build/Products/Release-iphonesimulator/${{ matrix.app_name }}.app"
-          xcrun simctl install "$MAESTRO_IOS_DEVICE" "$APP_PATH"
-          export APP_ID="${{ matrix.bundle_id }}"
-          maestro test --device="$MAESTRO_IOS_DEVICE" --env APP_ID="$APP_ID" .maestro/flows/ci-master.yaml
+        run: bash .github/scripts/run-ios-maestro.sh "${{ matrix.dir }}/ios/build/Build/Products/Release-iphonesimulator/${{ matrix.app_name }}.app" "${{ matrix.bundle_id }}"
 
       - name: Upload Maestro debug artifacts
         if: failure()

@@ -38,6 +38,7 @@ e2e:
   - .github/path-filters.yml
   - .github/scripts/**
   - .github/workflows/e2e.yml
+  - .github/workflows/ios-build.yml
   - '!playground-rn/**/pnpm-lock.yaml'
   - '!playground-rn/**/package-lock.json'
   - '!playground-rn/**/yarn.lock'

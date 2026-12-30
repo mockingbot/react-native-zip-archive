@@ -83,4 +83,4 @@ appId: com.rnziparchive.playground.expo
 
 ## CI/CD Integration
 
-CI runs the pinned Maestro CLI from [`.github/scripts/install-maestro.sh`](../.github/scripts/install-maestro.sh) on the playground apps. Android emulator jobs enable KVM first ([`.github/scripts/enable-kvm.sh`](../.github/scripts/enable-kvm.sh)); current emulator builds refuse `-accel off`.
+CI runs the pinned Maestro CLI from [`.github/scripts/install-maestro.sh`](../.github/scripts/install-maestro.sh) on the playground apps. Android emulator jobs enable KVM first ([`.github/scripts/enable-kvm.sh`](../.github/scripts/enable-kvm.sh)); current emulator builds refuse `-accel off`. iOS Maestro retries once after a simulator reboot if the XCTest driver drops the device.
