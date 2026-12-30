@@ -7,9 +7,13 @@ on:
     branches: [master]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pull-requests: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -18,81 +22,100 @@ jobs:
     timeout-minutes: 5
     outputs:
       native: ${{ steps.filter.outputs.native }}
+      e2e: ${{ steps.filter.outputs.e2e }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
       - name: Path filter
-        uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
           filters: .github/path-filters.yml
+          predicate-quantifier: some-with-excludes
 
-  build-ios:
-    name: Build iOS (${{ matrix.app }})
+  # Split jobs keep the check names stable when the compile is skipped.
+  # A skipped matrix job reports as "Build iOS (${{ matrix.app }})".
+  build-ios-rn:
+    name: Build iOS (rn)
     needs: changes
-    if: ${{ needs.changes.outputs.native == 'true' || github.event_name == 'workflow_dispatch' }}
-    runs-on: ${{ matrix.runner }}
+    # E2E iOS already builds the same Release simulator apps. Skip the second
+    # macOS compile on those PRs so fewer jobs compete for scarce Mac runners.
+    # Playground lockfile-only bumps skip E2E, so this job still rebuilds them.
+    # workflow_dispatch always compiles.
+    if: ${{ github.event_name == 'workflow_dispatch' || (needs.changes.outputs.native == 'true' && needs.changes.outputs.e2e != 'true') }}
+    runs-on: macos-15
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - app: rn
-            dir: playground-rn
-            workspace: PlaygroundRN.xcworkspace
-            scheme: PlaygroundRN
-            runner: macos-15
-          - app: expo
-            dir: playground-expo
-            workspace: RNZipArchivePlayground.xcworkspace
-            scheme: RNZipArchivePlayground
-            runner: macos-26
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version: 20
 
-      - name: Cache node_modules
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ${{ matrix.dir }}/node_modules
-          key: ${{ runner.os }}-${{ matrix.app }}-node-${{ hashFiles(format('{0}/package.json', matrix.dir)) }}
-
       - name: Install dependencies
-        working-directory: ${{ matrix.dir }}
-        run: |
-          if [ -f "pnpm-lock.yaml" ]; then
-            npm install -g pnpm@9
-            pnpm install
-          else
-            npm install
-          fi
+        run: bash .github/scripts/install-playground-deps.sh playground-rn
 
       - name: Cache CocoaPods
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
         with:
-          path: ${{ matrix.dir }}/ios/Pods
-          key: ${{ runner.os }}-${{ matrix.app }}-pods-${{ hashFiles(format('{0}/ios/Podfile.lock', matrix.dir)) }}
+          path: |
+            playground-rn/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: ${{ runner.os }}-rn-pods-${{ hashFiles('playground-rn/ios/Podfile.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-rn-pods-
 
       - name: Install CocoaPods
-        working-directory: ${{ matrix.dir }}/ios
+        working-directory: playground-rn/ios
         run: |
-          gem install cocoapods -v '>= 1.13'
+          set -euo pipefail
+          if ! command -v pod >/dev/null 2>&1; then
+            gem install cocoapods -v '>= 1.13' --no-document
+          fi
           pod install
 
       - name: Build iOS app
-        working-directory: ${{ matrix.dir }}/ios
+        run: bash .github/scripts/build-ios-playground.sh playground-rn PlaygroundRN.xcworkspace PlaygroundRN
+
+  build-ios-expo:
+    name: Build iOS (expo)
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || (needs.changes.outputs.native == 'true' && needs.changes.outputs.e2e != 'true') }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: bash .github/scripts/install-playground-deps.sh playground-expo
+
+      - name: Cache CocoaPods
+        uses: actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
+        with:
+          path: |
+            playground-expo/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: ${{ runner.os }}-expo-pods-${{ hashFiles('playground-expo/ios/Podfile.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-expo-pods-
+
+      - name: Install CocoaPods
+        working-directory: playground-expo/ios
         run: |
-          xcodebuild \
-            -workspace ${{ matrix.workspace }} \
-            -scheme ${{ matrix.scheme }} \
-            -configuration Release \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            COMPILER_INDEX_STORE_ENABLE=NO
+          set -euo pipefail
+          if ! command -v pod >/dev/null 2>&1; then
+            gem install cocoapods -v '>= 1.13' --no-document
+          fi
+          pod install
+
+      - name: Build iOS app
+        run: bash .github/scripts/build-ios-playground.sh playground-expo RNZipArchivePlayground.xcworkspace RNZipArchivePlayground
