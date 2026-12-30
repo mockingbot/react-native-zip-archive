@@ -2,6 +2,7 @@
 # Docs-only / AGENTS.md / README changes must NOT set native, e2e, or oldarch.
 
 # Playground compile jobs. Lockfile-only playground bumps still need a rebuild.
+# When `e2e` is also true, iOS Build skips: E2E iOS already compiles those apps.
 native:
   - android/**
   - ios/**

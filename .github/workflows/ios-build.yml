@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       native: ${{ steps.filter.outputs.native }}
+      e2e: ${{ steps.filter.outputs.e2e }}
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -36,7 +37,11 @@ jobs:
   build-ios:
     name: Build iOS (${{ matrix.app }})
     needs: changes
-    if: ${{ needs.changes.outputs.native == 'true' || github.event_name == 'workflow_dispatch' }}
+    # E2E iOS already builds the same Release simulator apps. Skip the second
+    # macOS compile on those PRs so fewer jobs compete for scarce Mac runners.
+    # Playground lockfile-only bumps skip E2E, so this job still rebuilds them.
+    # workflow_dispatch always compiles.
+    if: ${{ github.event_name == 'workflow_dispatch' || (needs.changes.outputs.native == 'true' && needs.changes.outputs.e2e != 'true') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
