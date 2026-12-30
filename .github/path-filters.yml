@@ -1,6 +1,7 @@
 # Shared path filters for dorny/paths-filter (see heavy CI workflows).
-# Docs-only / AGENTS.md / README changes must NOT set native or e2e.
+# Docs-only / AGENTS.md / README changes must NOT set native, e2e, or oldarch.
 
+# Playground compile jobs. Lockfile-only playground bumps still need a rebuild.
 native:
   - android/**
   - ios/**
@@ -12,10 +13,51 @@ native:
   - babel.config.js
   - playground-rn/**
   - playground-expo/**
-  - __mocks__/**
+  - .github/path-filters.yml
+  - .github/scripts/**
+  - .github/workflows/android-build.yml
+  - .github/workflows/ios-build.yml
+
+# Maestro E2E. Skip playground lockfile-only bumps: compile jobs already
+# rebuild those apps, and emulator minutes are the expensive/flaky part.
+e2e:
+  - android/**
+  - ios/**
+  - index.js
+  - index.d.ts
+  - specs/**
+  - app.plugin.js
+  - RNZipArchive.podspec
+  - babel.config.js
+  - playground-rn/**
+  - playground-expo/**
   - .maestro/**
   - scripts/e2e-*.sh
   - e2e/**
+  - .github/path-filters.yml
+  - .github/scripts/**
+  - .github/workflows/e2e.yml
+  - '!playground-rn/**/pnpm-lock.yaml'
+  - '!playground-rn/**/package-lock.json'
+  - '!playground-rn/**/yarn.lock'
+  - '!playground-rn/**/Podfile.lock'
+  - '!playground-expo/**/pnpm-lock.yaml'
+  - '!playground-expo/**/package-lock.json'
+  - '!playground-expo/**/yarn.lock'
+  - '!playground-expo/**/Podfile.lock'
+
+# RN 0.81 old-arch compile. Playground app bumps do not change this proof.
+oldarch:
+  - android/**
+  - ios/**
+  - index.js
+  - index.d.ts
+  - specs/**
+  - app.plugin.js
+  - RNZipArchive.podspec
+  - babel.config.js
+  - .github/path-filters.yml
+  - .github/workflows/old-arch.yml
 
 interop:
   - scripts/verify-zip-interop.js
@@ -24,6 +66,9 @@ interop:
   - scripts/generate-interop-fixtures.py
   - fixtures/interop/**
   - package.json
+  - pnpm-lock.yaml
+  - .github/scripts/install-root-deps.sh
+  - .github/workflows/zip-interop.yml
 
 js:
   - index.js
@@ -31,7 +76,10 @@ js:
   - __tests__/**
   - __mocks__/**
   - package.json
+  - pnpm-lock.yaml
   - babel.config.js
   - app.plugin.js
   - scripts/**
   - jest.config.*
+  - .github/scripts/install-root-deps.sh
+  - .github/workflows/js-tests.yml

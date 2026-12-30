@@ -83,4 +83,4 @@ appId: com.rnziparchive.playground.expo
 
 ## CI/CD Integration
 
-Maestro can be integrated into GitHub Actions using the [Maestro Cloud](https://cloud.mobile.dev/) or by running the CLI directly on a macOS runner with simulators/emulators.
+CI runs the pinned Maestro CLI from [`.github/scripts/install-maestro.sh`](../.github/scripts/install-maestro.sh) on the playground apps. Android emulator jobs enable KVM first ([`.github/scripts/enable-kvm.sh`](../.github/scripts/enable-kvm.sh)); current emulator builds refuse `-accel off`.
