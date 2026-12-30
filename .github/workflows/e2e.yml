@@ -41,13 +41,7 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.e2e == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
-    # One Mac job at a time for this ref. GitHub cancels hosted macOS jobs
-    # that cannot acquire a runner within about 15 minutes.
-    concurrency:
-      group: rnza-macos-${{ github.ref }}
-      cancel-in-progress: false
-      queue: max
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
